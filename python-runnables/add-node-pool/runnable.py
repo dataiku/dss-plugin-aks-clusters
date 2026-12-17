@@ -4,7 +4,6 @@ from dku_utils.cluster import get_cluster_from_dss_cluster
 from dku_utils.taints import Toleration
 from dku_azure.clusters import NodePoolBuilder
 from dku_azure.utils import run_and_process_cloud_error, get_instance_metadata, get_subscription_id
-from dku_kube.apparmor_utils import ensure_apparmor_daemonset
 from dku_kube.nvidia_utils import add_gpu_driver_if_needed
 
 class MyRunnable(Runnable):
@@ -133,9 +132,6 @@ class MyRunnable(Runnable):
         if node_pool_builder.gpu:
             kube_config_path = cluster_data["kube_config_path"]
             add_gpu_driver_if_needed(kube_config_path, cluster_name, gpu_node_pools_taints)
-
-        if dss_cluster_config["config"].get("enableSandboxAppArmor", False):
-            ensure_apparmor_daemonset(cluster_data["kube_config_path"])
 
         return '<pre class="debug">%s</pre>' % json.dumps(create_result.as_dict(), indent=2)
         

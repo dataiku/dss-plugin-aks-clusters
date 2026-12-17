@@ -1,0 +1,36 @@
+{
+    "meta": {
+        "label": "Configure sandbox AppArmor profile",
+        "description": "Enable or disable the dss-gvisor profile on a running AKS cluster without changing the cluster creation setting.",
+        "icon": "icon-shield"
+    },
+    "impersonate": false,
+    "permissions": [],
+    "resultType": "HTML",
+    "resultLabel": "Sandbox AppArmor profile",
+    "extension": "html",
+    "mimeType": "text/html",
+    "macroRoles": [
+        { "type": "CLUSTER", "targetParamsKey": "clusterId", "limitToSamePlugin": true }
+    ],
+    "params": [
+        {
+            "name": "clusterId",
+            "label": "Cluster",
+            "type": "CLUSTER",
+            "clusterPermissions": ["USE", "UPDATE"],
+            "mandatory": true
+        },
+        {
+            "name": "action",
+            "label": "Action",
+            "type": "SELECT",
+            "mandatory": true,
+            "selectChoices": [
+                {"value": "enable", "label": "Enable"},
+                {"value": "disable", "label": "Disable"}
+            ],
+            "description": "Runs a privileged init container on each Linux node. Before disabling, pause sandbox submissions and wait for existing sandboxes to finish."
+        }
+    ]
+}

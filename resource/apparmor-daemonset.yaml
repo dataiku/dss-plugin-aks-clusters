@@ -21,6 +21,9 @@ spec:
       initContainers:
         - name: load-profile
           image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          env:
+            - name: PROFILE_ACTION
+              value: enable
           securityContext:
             privileged: true
           volumeMounts:
@@ -34,7 +37,22 @@ spec:
           args:
             - |
               export PATH=/usr/sbin:/usr/bin:/sbin:/bin
-              chroot /host apparmor_parser -r -K <<'PROFILE'
+              profile_loaded() {
+                grep '^dss-gvisor (' /host/sys/kernel/security/apparmor/profiles || {
+                  # Only a missing profile is safe to ignore. Fail on read errors.
+                  [ "$?" -eq 1 ] || exit 1
+                  return 1
+                }
+              }
+              case "$PROFILE_ACTION" in
+                enable) flag=-r ;;
+                disable)
+                  # Nodes added during cleanup might never have loaded the profile.
+                  profile_loaded || exit 0
+                  flag=-R ;;
+                *) exit 1 ;;
+              esac
+              chroot /host apparmor_parser "$flag" -K <<'PROFILE'
               abi <abi/4.0>,
               include <tunables/global>
 
@@ -42,7 +60,11 @@ spec:
                 userns,
               }
               PROFILE
-              grep '^dss-gvisor (' /host/sys/kernel/security/apparmor/profiles
+              if [ "$PROFILE_ACTION" = enable ]; then
+                profile_loaded
+              else
+                if profile_loaded; then exit 1; fi
+              fi
       containers:
         # Keep the DaemonSet pod running after the privileged loader exits.
         - name: pause

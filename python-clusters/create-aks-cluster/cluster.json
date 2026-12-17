@@ -92,7 +92,7 @@
         },
         {
             "name": "enableSandboxAppArmor",
-            "label": "Install DSS sandbox AppArmor profile",
+            "label": "Install DSS sandbox AppArmor profile at cluster creation",
             "description": "On Ubuntu 24.04 clusters, run a privileged init container on each Linux node to load the dss-gvisor profile. Containers selecting this profile can use unprivileged user namespaces. The node sysctl stays unchanged.",
             "type": "BOOLEAN",
             "defaultValue": false

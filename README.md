@@ -8,9 +8,13 @@ For more details, please see [the DSS reference documentation](https://doc.datai
 
 ## DSS sandbox AppArmor profile
 
-For clusters using Ubuntu 24.04 nodes, select **Install DSS sandbox AppArmor profile** under **Cluster nodes**. This option is off by default. It requires permission to deploy a privileged DaemonSet in `kube-system` and access to the pinned BusyBox and pause images in [the manifest](resource/apparmor-daemonset.yaml).
+For Ubuntu 24.04 nodes, select **Install DSS sandbox AppArmor profile at cluster creation** under **Cluster nodes** to enable the profile by default on each new cluster. The checkbox is off by default.
 
-The plugin applies the DaemonSet when creating the cluster and adding a node pool. On each Linux node, including nodes added by autoscaling, a privileged init container mounts the host root read-only and the kernel security interface read-write. It uses the host's `apparmor_parser` to load `dss-gvisor`, then exits. Only an unprivileged pause container stays running.
+On a running cluster, open **Actions → Configure sandbox AppArmor profile** and select **Enable** or **Disable**. This requires DSS cluster use and update permissions. The action changes the running cluster only. Adding or resizing node pools preserves this choice. Recreating the cluster uses the checkbox again.
+
+Before disabling, pause new sandbox submissions and wait for existing sandboxes to finish. The action checks for active pods requesting `dss-gvisor`, rolls out an unload command to the nodes, then deletes the DaemonSet. If cleanup fails, resolve the error and rerun **Disable**. Deleting the DaemonSet manually can leave the profile loaded.
+
+The cluster credentials must allow managing a privileged DaemonSet in `kube-system` and listing pods across namespaces for the disable check. Nodes need access to the pinned BusyBox and pause images in [the manifest](resource/apparmor-daemonset.yaml). On each Linux node, including nodes added by autoscaling, a privileged init container mounts the host root read-only and the kernel security interface read-write. It uses the host's `apparmor_parser` to load `dss-gvisor`, then exits. Only an unprivileged pause container stays running.
 
 The profile grants unprivileged user namespaces and otherwise uses AppArmor's unconfined mode. The node's `kernel.apparmor_restrict_unprivileged_userns` setting stays unchanged. Any workload allowed to select the profile can use it. Configure only the sandbox container to request it:
 
@@ -22,8 +26,6 @@ securityContext:
 ```
 
 Configure seccomp separately. The plugin waits for the DaemonSet rollout, but a sandbox scheduled on a newly autoscaled node may have to wait for the profile to load. To inspect the loader on each node, run `kubectl -n kube-system logs -l app=dss-apparmor -c load-profile --prefix`.
-
-Clearing the checkbox stops future plugin deployments. It does not remove an existing DaemonSet or unload profiles already in the kernel.
 
 ## License
 Copyright (C) 2019-2026 Dataiku
