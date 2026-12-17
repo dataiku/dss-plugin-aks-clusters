@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Add an optional AppArmor profile for DSS sandbox execution on Ubuntu 24.04 AKS nodes.
+- Add a cluster action to enable or disable the profile on a running cluster independently of the creation setting.
+
 ## Version 3.1.1 - Feature and bugfix release
 - Fix node pool mode resolution when Automatic is selected
 - Add user access mode support for kubeconfig retrieval

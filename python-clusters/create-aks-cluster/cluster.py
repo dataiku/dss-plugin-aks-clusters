@@ -11,6 +11,7 @@ from azure.core.exceptions import ResourceNotFoundError, HttpResponseError
 from dku_utils.access import _is_none_or_blank
 from dku_utils.cluster import make_overrides, fetch_cluster_kubeconfig, get_aks_access_mode
 from dku_utils.taints import Toleration
+from dku_kube.apparmor_utils import ensure_apparmor_daemonset
 from dku_kube.nvidia_utils import add_gpu_driver_if_needed
 from dku_azure.auth import get_credentials_from_connection_info, get_credentials_from_connection_infoV2
 from dku_azure.clusters import ClusterBuilder
@@ -430,6 +431,9 @@ class MyCluster(Cluster):
         
         if install_gpu_driver:
             add_gpu_driver_if_needed(kube_config_path, self.cluster_id, gpu_node_pools_taints)
+
+        if self.config.get("enableSandboxAppArmor", False):
+            ensure_apparmor_daemonset(kube_config_path)
 
         return [overrides, {"kube_config_path": kube_config_path, "cluster": create_result.as_dict(), "acr_attachment": acr_attachment, "vnet_attachment": vnet_attachment}]
 

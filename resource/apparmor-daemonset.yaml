@@ -1,0 +1,89 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: dss-apparmor
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels:
+      app: dss-apparmor
+  template:
+    metadata:
+      labels:
+        app: dss-apparmor
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/os: linux
+      # Include tainted system and user pools.
+      tolerations:
+        - operator: Exists
+      initContainers:
+        - name: load-profile
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          env:
+            - name: PROFILE_ACTION
+              value: enable
+          securityContext:
+            privileged: true
+          volumeMounts:
+            # Use the node's parser, libraries and AppArmor policy includes.
+            - name: node-root
+              mountPath: /host
+              readOnly: true
+            - name: securityfs
+              mountPath: /host/sys/kernel/security
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+              profile_loaded() {
+                grep '^dss-gvisor (' /host/sys/kernel/security/apparmor/profiles || {
+                  # Only a missing profile is safe to ignore. Fail on read errors.
+                  [ "$?" -eq 1 ] || exit 1
+                  return 1
+                }
+              }
+              case "$PROFILE_ACTION" in
+                enable) flag=-r ;;
+                disable)
+                  # Nodes added during cleanup might never have loaded the profile.
+                  profile_loaded || exit 0
+                  flag=-R ;;
+                *) exit 1 ;;
+              esac
+              chroot /host apparmor_parser "$flag" -K <<'PROFILE'
+              abi <abi/4.0>,
+              include <tunables/global>
+
+              profile dss-gvisor flags=(unconfined) {
+                userns,
+              }
+              PROFILE
+              if [ "$PROFILE_ACTION" = enable ]; then
+                profile_loaded
+              else
+                if profile_loaded; then exit 1; fi
+              fi
+      containers:
+        # Keep the DaemonSet pod running after the privileged loader exits.
+        - name: pause
+          image: registry.k8s.io/pause:3.10@sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+      volumes:
+        - name: node-root
+          hostPath:
+            path: /
+            type: Directory
+        - name: securityfs
+          hostPath:
+            path: /sys/kernel/security
+            type: Directory
